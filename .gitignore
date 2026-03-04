@@ -19,6 +19,16 @@
 
 # production
 /build
+/dist-electron/
+/dist-electron-*/
+/.tmp_asar/
+
+# electron-builder artifacts
+*.blockmap
+latest.yml
+builder-debug.yml
+builder-effective-config.yaml
+win-unpacked/
 
 # misc
 .DS_Store

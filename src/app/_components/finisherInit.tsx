@@ -37,18 +37,18 @@ export default function FinisherInit() {
 
       new window.FinisherHeader({
         className: 'app-finisher-bg',
-        count: 18,
-        size: { min: 1300, max: 1500, pulse: 0 },
+        count: 8, 
+        size: { min: 650, max: 1850, pulse: 1 },
         speed: {
-          x: { min: 0.2, max: 0.9 },
-          y: { min: 0.2, max: 0.9 },
+          x: { min: 0.02, max: 0.05 },
+          y: { min: 0.02, max: 0.05 },
         },
         colors: {
           background: '#8f2035',
           particles: ['#f24458', '#5e1a27', '#c92d4b', '#9f3146', '#ff4d5f'],
         },
         blending: 'overlay',
-        opacity: { center: 0.72, edge: 0.18 },
+        opacity: { center: 0.84, edge: 0.4 },
         skew: -2,
         shapes: ['c'],
       });

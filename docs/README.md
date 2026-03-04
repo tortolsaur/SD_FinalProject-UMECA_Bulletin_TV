@@ -101,6 +101,37 @@ yarn dev
 
 🎉 **That's it!** Open [http://localhost:3000](http://localhost:3000) in your browser and watch the magic happen.
 
+### 🪟 Build Windows `.exe` (No VS Code Required)
+
+You can package the app into a **portable executable** and a **Windows installer** so it runs outside VS Code.
+
+```bash
+# Install dependencies (includes Electron tooling)
+npm install
+
+# Build both portable + installer
+npm run electron:build
+
+# Build only portable executable
+npm run electron:build:portable
+
+# Build only installer
+npm run electron:build:installer
+```
+
+After build completes, outputs are generated in:
+
+```text
+dist-electron/
+```
+
+Run the generated `.exe` file directly.
+
+- `UMECA Bulletin TV 0.1.0.exe` (portable)
+- `UMECA Bulletin TV Setup 0.1.0.exe` (installer)
+
+> Note: The app still expects your C# API bridge to be running on `http://localhost:5000` for bulletin data.
+
 ### 🗄️ Database Setup
 
 1. **Create the database** using SQL Server Management Studio or command line:
