@@ -21,6 +21,13 @@ type BulletinData = {
   DatePublished: string;
 }[];
 
+type BulletinApiError = {
+  errorType?: 'CS_API_UNREACHABLE' | 'CS_API_ERROR';
+  error?: string;
+  details?: string;
+  status?: number;
+};
+
 /**
  * Main page component - fetches and displays bulletin carousel
  */
@@ -29,15 +36,42 @@ export default async function Page() {
     // Build base URL from current request host to avoid hardcoded port issues
     const headerStore = await headers();
     const host = headerStore.get('host');
-    const proto = process.env.NODE_ENV === 'development' ? 'http' : 'https';
+    const forwardedProto = headerStore.get('x-forwarded-proto');
+    const proto = forwardedProto || 'http';
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || (host ? `${proto}://${host}` : 'http://localhost:3000');
     
     // Fetch bulletins from API (no caching for real-time updates)
     const bulletin = await fetch(`${baseUrl}/api/bulletin`, {
       cache: 'no-store'
     });
+
+    if (!bulletin.ok) {
+      const errorBody = await bulletin.json().catch(() => null) as BulletinApiError | null;
+
+      if (errorBody?.errorType === 'CS_API_UNREACHABLE') {
+        return (
+          <div className="text-white text-center mt-10 text-2xl drop-shadow-lg">
+            Cannot reach the C# backend server. Please start the API service.
+          </div>
+        );
+      }
+
+      if (errorBody?.errorType === 'CS_API_ERROR') {
+        return (
+          <div className="text-white text-center mt-10 text-2xl drop-shadow-lg">
+            The C# backend returned an error. Please check the API server logs.
+          </div>
+        );
+      }
+
+      return (
+        <div className="text-white text-center mt-10 text-2xl drop-shadow-lg">
+          UI fetch failed while loading bulletin data.
+        </div>
+      );
+    }
     
-    const data = bulletin.ok ? await bulletin.json() as BulletinData : [];
+    const data = await bulletin.json() as BulletinData;
     
     // Debug logging for development
     console.log('📊 Fetched data:', data);
@@ -59,7 +93,7 @@ export default async function Page() {
     console.error('❌ Error fetching bulletins:', error);
     return (
       <div className="text-white text-center mt-10 text-2xl drop-shadow-lg">
-        Error loading bulletins
+        UI fetch failed while loading bulletin data.
       </div>
     );
   }

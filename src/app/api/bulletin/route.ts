@@ -70,8 +70,15 @@ export async function GET() {
     });
 
     if (!response.ok) {
-      console.warn(`⚠️ C# API responded with status: ${response.status}. Returning empty bulletin list.`);
-      return NextResponse.json([]);
+      console.warn(`⚠️ C# API responded with status: ${response.status}.`);
+      return NextResponse.json(
+        {
+          errorType: 'CS_API_ERROR',
+          error: 'C# API returned an error response.',
+          status: response.status,
+        },
+        { status: 502 }
+      );
     }
 
     const data = await response.json();
@@ -93,7 +100,14 @@ export async function GET() {
     return NextResponse.json(transformedData);
   } catch (error: any) {
     console.error('❌ Error fetching from C# API:', error?.message);
-    return NextResponse.json([]);
+    return NextResponse.json(
+      {
+        errorType: 'CS_API_UNREACHABLE',
+        error: 'C# API is unreachable. Make sure the backend server is running.',
+        details: error?.message,
+      },
+      { status: 503 }
+    );
   }
 }
 

@@ -98,6 +98,22 @@ function createWindow(url) {
     },
   });
 
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') {
+      return;
+    }
+
+    if (input.key === 'F5') {
+      event.preventDefault();
+      mainWindow.webContents.executeJavaScript(
+        "window.dispatchEvent(new CustomEvent('bulletin-soft-refresh'));",
+        true
+      ).catch((error) => {
+        writeMainLog('F5_REFRESH_DISPATCH_ERROR', error);
+      });
+    }
+  });
+
   mainWindow.loadURL(url);
 }
 

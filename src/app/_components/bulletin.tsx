@@ -43,21 +43,75 @@ interface CarouselOrientationProps {
   }[];
 }
 
+type BulletinItem = CarouselOrientationProps['bulletinData'][number];
+
+type BulletinApiError = {
+  errorType?: 'CS_API_UNREACHABLE' | 'CS_API_ERROR';
+  error?: string;
+};
+
 /**
  * Bulletin carousel component with auto-play functionality
  */
 export default function CarouselOrientation({ bulletinData }: CarouselOrientationProps) {
   const [api, setApi] = React.useState<CarouselApi>();
+  const [displayBulletins, setDisplayBulletins] = React.useState<BulletinItem[]>(bulletinData);
+  const refreshInProgressRef = React.useRef(false);
+  const overviewDelayMs = 10000;
+  const bulletinDelayMs = 30000;
+  const delayBySlideRef = React.useRef<number[]>([]);
+  const totalSlides = Math.max(1, displayBulletins.length + 1);
+  delayBySlideRef.current = [overviewDelayMs, ...Array.from({ length: totalSlides - 1 }, () => bulletinDelayMs)];
 
   // Configure autoplay plugin
   const autoplayPlugin = React.useRef(
     Autoplay({ 
-      delay: 5000, // 5 seconds between slides
+      delay: () => delayBySlideRef.current,
       stopOnInteraction: false, 
       stopOnMouseEnter: false,
       stopOnLastSnap: false
     })
   );
+
+  const refreshBulletins = React.useCallback(async () => {
+    if (refreshInProgressRef.current) {
+      return;
+    }
+
+    refreshInProgressRef.current = true;
+
+    try {
+      const selectedSnap = api?.selectedScrollSnap() ?? 0;
+      const response = await fetch('/api/bulletin', { cache: 'no-store' });
+
+      if (!response.ok) {
+        const errorBody = await response.json().catch(() => null) as BulletinApiError | null;
+        const message = errorBody?.errorType === 'CS_API_UNREACHABLE'
+          ? 'Cannot refresh: C# API server is unreachable.'
+          : errorBody?.errorType === 'CS_API_ERROR'
+            ? 'Cannot refresh: C# API returned an error.'
+            : 'Cannot refresh: UI fetch failed.';
+        console.error(message);
+        return;
+      }
+
+      const nextData = await response.json();
+      if (!Array.isArray(nextData)) {
+        console.error('Cannot refresh: invalid bulletin payload received.');
+        return;
+      }
+
+      setDisplayBulletins(nextData as BulletinItem[]);
+      requestAnimationFrame(() => {
+        const maxSnap = Math.max(0, nextData.length);
+        api?.scrollTo(Math.min(selectedSnap, maxSnap), true);
+      });
+    } catch (error) {
+      console.error('Cannot refresh: unexpected client refresh error.', error);
+    } finally {
+      refreshInProgressRef.current = false;
+    }
+  }, [api]);
 
   // Initialize autoplay when carousel API is ready
   React.useEffect(() => {
@@ -68,8 +122,19 @@ export default function CarouselOrientation({ bulletinData }: CarouselOrientatio
     // Force start autoplay
     autoplayPlugin.current.play();
     
-    console.log('✅ Carousel autoplay started - should auto-scroll every 5 seconds');
+    console.log('✅ Carousel autoplay started - overview 10s, bulletin cards 30s');
   }, [api]);
+
+  React.useEffect(() => {
+    const onSoftRefresh = () => {
+      void refreshBulletins();
+    };
+
+    window.addEventListener('bulletin-soft-refresh', onSoftRefresh as EventListener);
+    return () => {
+      window.removeEventListener('bulletin-soft-refresh', onSoftRefresh as EventListener);
+    };
+  }, [refreshBulletins]);
 
 
   return (
@@ -95,9 +160,9 @@ export default function CarouselOrientation({ bulletinData }: CarouselOrientatio
                 Bulletin Overview
               </div>
               <div className="text-white text-2xl flex-1 overflow-y-auto drop-shadow-md">
-                <p className="mb-4 text-3xl font-bold drop-shadow-lg">Total Bulletins: {bulletinData?.length || 0}</p>
+                <p className="mb-4 text-3xl font-bold drop-shadow-lg">Total Bulletins: {displayBulletins?.length || 0}</p>
                 <div className="space-y-3">
-                  {bulletinData?.length > 0 && bulletinData.map((item, index) => (
+                  {displayBulletins?.length > 0 && displayBulletins.map((item, index) => (
                     <div key={index} className="border-l-4 border-white/50 pl-4 py-2 bg-white/10 rounded-r">
                       <div className="font-bold text-3xl mb-1 text-white drop-shadow-lg">{item.Title}</div>
                       <div className="text-xl text-white font-medium drop-shadow-md">
@@ -117,7 +182,7 @@ export default function CarouselOrientation({ bulletinData }: CarouselOrientatio
           </CarouselItem>
           
           {/* Individual Bulletin Cards */}
-          {bulletinData?.length>0 &&bulletinData.map((item, index) => (
+          {displayBulletins?.length>0 &&displayBulletins.map((item, index) => (
             <CarouselItem key={index} className="basis-full">
                   <div
                     className="flex flex-col w-[96%] h-full px-6 py-8 mx-auto border-1 border-t-4 border-white/35 border-t-[#dc3938] bg-white/12 rounded-xl backdrop-blur-xl shadow-2xl overflow-visible"
